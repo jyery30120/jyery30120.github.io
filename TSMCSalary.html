@@ -74,6 +74,7 @@ h1{text-align:center;padding:2rem 1rem 1rem;font-size:1.8rem;background:linear-g
 .item-chip.july{border-left:3px solid var(--orange);}
 .item-chip.annual{border-left:3px solid var(--green);}
 .item-chip.sports{border-left:3px solid var(--red);}
+.item-chip.signing{border-left:3px solid #f472b6;}
 .year-note{margin:0 0 1rem;padding:.55rem .8rem;background:var(--surface2);border-left:3px solid var(--accent2);border-radius:6px;font-size:.78rem;color:var(--muted);line-height:1.6;}
 .year-footer{background:var(--surface2);padding:.6rem 1.2rem;display:flex;justify-content:flex-end;gap:2rem;font-size:.82rem;}
 .year-footer span{color:var(--muted);}
@@ -101,6 +102,12 @@ h1{text-align:center;padding:2rem 1rem 1rem;font-size:1.8rem;background:linear-g
 .ten-year .cumulative{color:var(--green);font-weight:700;}
 
 #results{display:none;}
+.countdown-card{max-width:1300px;margin:0 auto 3rem;background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--yellow);border-radius:12px;padding:1.2rem 1.25rem;text-align:center;}
+.countdown-card .label{font-size:.78rem;color:var(--muted);margin-bottom:.4rem;}
+.countdown-card .days{font-size:2.4rem;font-weight:800;color:var(--yellow);line-height:1.1;}
+.countdown-card .days small{font-size:1rem;font-weight:600;margin-left:.25rem;}
+.countdown-card .date{font-size:.85rem;color:var(--text);margin-top:.4rem;}
+.countdown-card .note{font-size:.72rem;color:var(--muted);margin-top:.3rem;}
 </style>
 </head>
 <body>
@@ -117,6 +124,14 @@ h1{text-align:center;padding:2rem 1rem 1rem;font-size:1.8rem;background:linear-g
       <button type="button" class="preset-btn" data-target="startMonth" data-value="1" onclick="applyPreset(this)">1月</button>
     </div>
     <span class="hint">1 = 1月，12 = 12月</span>
+  </div>
+  <div class="field">
+    <label>年度區間</label>
+    <div class="preset-row">
+      <button type="button" class="preset-btn mode-btn active" data-mode="calendar" onclick="setPeriodMode(this)">以年度計算</button>
+      <button type="button" class="preset-btn mode-btn" data-mode="anniversary" onclick="setPeriodMode(this)">以起算月計算</button>
+    </div>
+    <span class="hint">年度：每年 1～12 月為一年<br>起算月：從起算月份到隔年同月前為一年</span>
   </div>
   <div class="field">
     <label>月薪（元）</label>
@@ -166,6 +181,15 @@ h1{text-align:center;padding:2rem 1rem 1rem;font-size:1.8rem;background:linear-g
     <span class="hint">每年比前一年多發的金額</span>
   </div>
   <div class="field">
+    <label>簽約金（元）</label>
+    <input type="number" id="signingBonus" value="0" step="10000" oninput="markPresets()">
+    <div class="preset-row">
+      <button type="button" class="preset-btn" data-target="signingBonus" data-value="0" onclick="applyPreset(this)">0</button>
+      <button type="button" class="preset-btn" data-target="signingBonus" data-value="300000" onclick="applyPreset(this)">30萬</button>
+    </div>
+    <span class="hint">只在起算月份發放一次</span>
+  </div>
+  <div class="field">
     <label>季分紅成長率（%）</label>
     <input type="number" id="bonusGrowthRate" value="6.779" step="0.1" oninput="syncFromQuarterly(); markPresets()">
     <span class="hint">每季分紅額外成長</span>
@@ -199,8 +223,32 @@ h1{text-align:center;padding:2rem 1rem 1rem;font-size:1.8rem;background:linear-g
   <div class="years" id="yearsContainer"></div>
 </div>
 
+<div class="countdown-card" id="countdownCard"></div>
+
 <script>
 const MONTH_NAMES = ['','1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+
+// 'calendar' = 每年 1～12 月；'anniversary' = 從起算月份起每 12 個月為一年
+let periodMode = 'calendar';
+
+function setPeriodMode(btn) {
+  periodMode = btn.dataset.mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b === btn));
+  calculate();
+}
+
+// Calendar year that a period starts in (1-based)
+function periodStartYear(r) { return Math.floor((r.from - 1) / 12) + 1; }
+
+function monthLabel(r, m) {
+  return m.year > periodStartYear(r) ? '隔年' + MONTH_NAMES[m.month] : MONTH_NAMES[m.month];
+}
+
+function periodRangeLabel(r) {
+  if (periodMode !== 'anniversary') return '';
+  const fromM = (r.from - 1) % 12 + 1, toM = (r.to - 1) % 12 + 1;
+  return fromM === 1 ? '1月～12月' : `${fromM}月～隔年${toM}月`;
+}
 
 // Quarter payment definitions: payMonth -> {covered months, yearOffset relative to payment year}
 const QUARTERS = {
@@ -224,6 +272,7 @@ function calculate() {
   const sportsGrowthRaw = parseFloat(document.getElementById('sportsBonusGrowth').value);
   const sportsBonusGrowth = isNaN(sportsGrowthRaw) ? 5000 : sportsGrowthRaw;
   const bonusGrowthRate = (parseFloat(document.getElementById('bonusGrowthRate').value) || 0) / 100;
+  const signingBonus    = parseFloat(document.getElementById('signingBonus').value) || 0;
 
   const probation       = document.getElementById('probation').checked;
 
@@ -235,7 +284,7 @@ function calculate() {
   // First raise uses firstRaiseRate, subsequent raises use raiseRate
   function getSalaryAt(absMonth) {
     let raises = 0;
-    for (let y = 1; y <= 5; y++) {
+    for (let y = 1; y <= 6; y++) {
       const aprilAbs = (y - 1) * 12 + 4;
       if (aprilAbs >= startMonth && aprilAbs <= absMonth) raises++;
     }
@@ -250,7 +299,7 @@ function calculate() {
   // Find the qIdx of the first quarter where the employee actually receives a non-zero bonus
   // so that growth exponent starts at 0 on the first real payout
   let firstEligibleQIdx = Infinity;
-  for (let year = 1; year <= 5; year++) {
+  for (let year = 1; year <= 6; year++) {
     for (const [pm, info] of Object.entries(QUARTERS)) {
       const payMonth = parseInt(pm);
       const payAbsMonth = (year - 1) * 12 + payMonth;
@@ -268,7 +317,7 @@ function calculate() {
   if (firstEligibleQIdx === Infinity) firstEligibleQIdx = 0;
 
   const qPaid = {}; // key: `${year}-${month}`
-  for (let year = 1; year <= 5; year++) {
+  for (let year = 1; year <= 6; year++) {
     for (const [pm, info] of Object.entries(QUARTERS)) {
       const payMonth = parseInt(pm);
       const payAbsMonth = (year - 1) * 12 + payMonth;
@@ -292,13 +341,10 @@ function calculate() {
     }
   }
 
-  // Build monthly breakdown for 5 years
-  const results = [];
-  let cumulativeTotal = 0;
+  // Build monthly breakdown (6 calendar years so anniversary mode always has 5 full periods)
+  const allMonths = [];
 
-  for (let year = 1; year <= 5; year++) {
-    let yearTotal = 0;
-    const months = [];
+  for (let year = 1; year <= 6; year++) {
 
     for (let month = 1; month <= 12; month++) {
       const absMonth = (year - 1) * 12 + month;
@@ -374,14 +420,27 @@ function calculate() {
         items.push({ label: '運動會獎金', amount: sportsAmount, cls: 'sports' });
       }
 
-      yearTotal += income;
-      months.push({ month, income, items });
-    }
+      // 7. Signing bonus — once, in the start month
+      if (absMonth === startMonth && signingBonus) {
+        income += signingBonus;
+        items.push({ label: '簽約金', amount: signingBonus, cls: 'signing' });
+      }
 
-    // Use December salary of this year as representative for headers/table
-    const yearEndSalary = getSalaryAt((year - 1) * 12 + 12);
+      allMonths.push({ year, month, absMonth, income, items });
+    }
+  }
+
+  // Group months into 5 periods: calendar years, or 12-month spans from the start month
+  const results = [];
+  let cumulativeTotal = 0;
+  for (let p = 1; p <= 5; p++) {
+    const from = periodMode === 'anniversary' ? startMonth + (p - 1) * 12 : (p - 1) * 12 + 1;
+    const to   = from + 11;
+    const months = allMonths.filter(m => m.absMonth >= from && m.absMonth <= to);
+    const yearTotal = months.reduce((sum, m) => sum + m.income, 0);
     cumulativeTotal += yearTotal;
-    results.push({ year, salary: yearEndSalary, yearTotal, cumulativeTotal, months });
+    // Salary at the last month of the period is used as representative for headers/table
+    results.push({ year: p, salary: getSalaryAt(to), yearTotal, cumulativeTotal, months, from, to });
   }
 
   lastResults = results;
@@ -434,10 +493,9 @@ function renderResults(results, baseSalary, startMonth, quarterlyMonths) {
   // 10-year summary table
   let tableRows = results.map(r => `
     <tr>
-      <td>第 ${r.year} 年</td>
+      <td>第 ${r.year} 年${periodRangeLabel(r) ? `<br><span style="color:var(--muted);font-weight:400;font-size:.75rem">${periodRangeLabel(r)}</span>` : ''}</td>
       <td>${fmt(r.salary)}</td>
       <td>${fmt(r.yearTotal)}</td>
-      <td class="cumulative">${fmt(r.cumulativeTotal)}</td>
     </tr>
   `).join('');
 
@@ -445,7 +503,7 @@ function renderResults(results, baseSalary, startMonth, quarterlyMonths) {
     <h2>📈 五年收入總覽</h2>
     <table>
       <thead><tr>
-        <th>年份</th><th>月薪</th><th>年度收入</th><th>累計總收入</th>
+        <th>年份</th><th>月薪</th><th>年度收入</th>
       </tr></thead>
       <tbody>${tableRows}</tbody>
     </table>
@@ -460,7 +518,7 @@ function renderResults(results, baseSalary, startMonth, quarterlyMonths) {
       }).join('');
       return `
         <tr>
-          <td class="month-name">${MONTH_NAMES[m.month]}</td>
+          <td class="month-name">${monthLabel(r, m)}</td>
           <td><div class="items-list">${chips}</div></td>
           <td class="month-total">${fmt(m.income)}</td>
         </tr>
@@ -468,10 +526,10 @@ function renderResults(results, baseSalary, startMonth, quarterlyMonths) {
     }).join('');
 
     return `
-      ${r.year === 3 ? `<div class="year-note">※ 第二年 7 月年度分紅 ＝ 當年 2 月 ＋ 前一年 5、8、11 月季分紅。若起算月份晚於第一年的 5、8、11 月，這幾筆季分紅不會計入，7 月年度分紅&第二年年薪會偏低，非新人前一年有領到請自行加入計算。</div>` : ''}
+      ${r.year === 3 && periodMode === 'calendar' ? `<div class="year-note">※ 第二年 7 月年度分紅 ＝ 當年 2 月 ＋ 前一年 5、8、11 月季分紅。若起算月份晚於第一年的 5、8、11 月，這幾筆季分紅不會計入，7 月年度分紅&第二年年薪會偏低，非新人前一年有領到請自行加入計算。</div>` : ''}
       <div class="year-block">
         <div class="year-header" onclick="toggleYear(this)">
-          <span class="year-label">第 ${r.year} 年</span>
+          <span class="year-label">第 ${r.year} 年${periodRangeLabel(r) ? `<span style="color:var(--muted);font-weight:400;font-size:.8rem">（${periodRangeLabel(r)}）</span>` : ''}</span>
           <span class="year-salary">月薪 ${fmt(r.salary)}</span>
           <span class="year-total">${fmt(r.yearTotal)}</span>
           <span class="chevron">▶</span>
@@ -504,7 +562,7 @@ function downloadDetails() {
   if (!lastResults) calculate();
   const cols = [
     ['salary', '月薪'], ['stock', '購股補貼 3%'], ['quarterly', '季分紅'],
-    ['july', '7月年度分紅'], ['annual', '年終'], ['sports', '運動會獎金']
+    ['july', '7月年度分紅'], ['annual', '年終'], ['sports', '運動會獎金'], ['signing', '簽約金']
   ];
   const esc = v => {
     const t = String(v);
@@ -524,7 +582,7 @@ function downloadDetails() {
         }
       }
       rows.push([
-        `第${r.year}年`, MONTH_NAMES[m.month],
+        `第${r.year}年`, monthLabel(r, m),
         ...cols.map(c => Math.round(sums[c[0]])),
         Math.round(m.income), Math.round(running), notes.join('; ')
       ]);
@@ -612,6 +670,27 @@ function markPresets() {
   });
 }
 
+// Countdown to next quarterly bonus: paid at the end of Feb / May / Aug / Nov
+function renderCountdown() {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let next = null;
+  for (let y = today.getFullYear(); !next; y++) {
+    for (const m of [2, 5, 8, 11]) {
+      const d = new Date(y, m, 0); // last day of month m
+      if (d >= today) { next = d; break; }
+    }
+  }
+  const days = Math.round((next - today) / 86400000);
+  const dateStr = `${next.getFullYear()}/${next.getMonth() + 1}/${next.getDate()}`;
+  document.getElementById('countdownCard').innerHTML = `
+    <div class="label">⏳ 距離下次季分紅</div>
+    <div class="days">${days === 0 ? '就是今天！' : `${days}<small>天</small>`}</div>
+    <div class="date">${dateStr}（${next.getMonth() + 1}月底）</div>
+    <div class="note">季分紅於每年 2、5、8、11 月底發放</div>
+  `;
+}
+
 // Auto-calculate on load
 window.addEventListener('load', () => {
   const curMonth = new Date().getMonth() + 1;
@@ -619,6 +698,7 @@ window.addEventListener('load', () => {
   document.getElementById('startMonth').value = curMonth;
   markPresets();
   calculate();
+  renderCountdown();
 });
 </script>
 </body>
