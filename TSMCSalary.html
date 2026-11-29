@@ -471,7 +471,6 @@ function renderResults(results, baseSalary, startMonth, quarterlyMonths) {
       <td>第 ${r.year} 年${periodRangeLabel(r) ? `<br><span style="color:var(--muted);font-weight:400;font-size:.75rem">${periodRangeLabel(r)}</span>` : ''}</td>
       <td>${fmt(r.salary)}</td>
       <td>${fmt(r.yearTotal)}</td>
-      <td class="cumulative">${fmt(r.cumulativeTotal)}</td>
     </tr>
   `).join('');
 
@@ -479,7 +478,7 @@ function renderResults(results, baseSalary, startMonth, quarterlyMonths) {
     <h2>📈 五年收入總覽</h2>
     <table>
       <thead><tr>
-        <th>年份</th><th>月薪</th><th>年度收入</th><th>累計總收入</th>
+        <th>年份</th><th>月薪</th><th>年度收入</th>
       </tr></thead>
       <tbody>${tableRows}</tbody>
     </table>
