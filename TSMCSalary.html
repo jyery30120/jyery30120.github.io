@@ -119,6 +119,14 @@ h1{text-align:center;padding:2rem 1rem 1rem;font-size:1.8rem;background:linear-g
     <span class="hint">1 = 1月，12 = 12月</span>
   </div>
   <div class="field">
+    <label>年度區間</label>
+    <div class="preset-row">
+      <button type="button" class="preset-btn mode-btn active" data-mode="calendar" onclick="setPeriodMode(this)">以年度計算</button>
+      <button type="button" class="preset-btn mode-btn" data-mode="anniversary" onclick="setPeriodMode(this)">以到職月起算</button>
+    </div>
+    <span class="hint">年度：每年 1～12 月為一年<br>到職月：從起算月份到隔年同月前為一年</span>
+  </div>
+  <div class="field">
     <label>月薪（元）</label>
     <input type="number" id="baseSalary" value="65000" step="100" oninput="markPresets()">
     <div class="preset-row">
@@ -202,6 +210,28 @@ h1{text-align:center;padding:2rem 1rem 1rem;font-size:1.8rem;background:linear-g
 <script>
 const MONTH_NAMES = ['','1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
 
+// 'calendar' = 每年 1～12 月；'anniversary' = 從起算月份起每 12 個月為一年
+let periodMode = 'calendar';
+
+function setPeriodMode(btn) {
+  periodMode = btn.dataset.mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b === btn));
+  calculate();
+}
+
+// Calendar year that a period starts in (1-based)
+function periodStartYear(r) { return Math.floor((r.from - 1) / 12) + 1; }
+
+function monthLabel(r, m) {
+  return m.year > periodStartYear(r) ? '隔年' + MONTH_NAMES[m.month] : MONTH_NAMES[m.month];
+}
+
+function periodRangeLabel(r) {
+  if (periodMode !== 'anniversary') return '';
+  const fromM = (r.from - 1) % 12 + 1, toM = (r.to - 1) % 12 + 1;
+  return fromM === 1 ? '1月～12月' : `${fromM}月～隔年${toM}月`;
+}
+
 // Quarter payment definitions: payMonth -> {covered months, yearOffset relative to payment year}
 const QUARTERS = {
   2:  { months: [10, 11, 12], yearOffset: -1, label: 'Q4前年(10-12月)' },
@@ -235,7 +265,7 @@ function calculate() {
   // First raise uses firstRaiseRate, subsequent raises use raiseRate
   function getSalaryAt(absMonth) {
     let raises = 0;
-    for (let y = 1; y <= 5; y++) {
+    for (let y = 1; y <= 6; y++) {
       const aprilAbs = (y - 1) * 12 + 4;
       if (aprilAbs >= startMonth && aprilAbs <= absMonth) raises++;
     }
@@ -250,7 +280,7 @@ function calculate() {
   // Find the qIdx of the first quarter where the employee actually receives a non-zero bonus
   // so that growth exponent starts at 0 on the first real payout
   let firstEligibleQIdx = Infinity;
-  for (let year = 1; year <= 5; year++) {
+  for (let year = 1; year <= 6; year++) {
     for (const [pm, info] of Object.entries(QUARTERS)) {
       const payMonth = parseInt(pm);
       const payAbsMonth = (year - 1) * 12 + payMonth;
@@ -268,7 +298,7 @@ function calculate() {
   if (firstEligibleQIdx === Infinity) firstEligibleQIdx = 0;
 
   const qPaid = {}; // key: `${year}-${month}`
-  for (let year = 1; year <= 5; year++) {
+  for (let year = 1; year <= 6; year++) {
     for (const [pm, info] of Object.entries(QUARTERS)) {
       const payMonth = parseInt(pm);
       const payAbsMonth = (year - 1) * 12 + payMonth;
@@ -292,13 +322,10 @@ function calculate() {
     }
   }
 
-  // Build monthly breakdown for 5 years
-  const results = [];
-  let cumulativeTotal = 0;
+  // Build monthly breakdown (6 calendar years so anniversary mode always has 5 full periods)
+  const allMonths = [];
 
-  for (let year = 1; year <= 5; year++) {
-    let yearTotal = 0;
-    const months = [];
+  for (let year = 1; year <= 6; year++) {
 
     for (let month = 1; month <= 12; month++) {
       const absMonth = (year - 1) * 12 + month;
@@ -374,14 +401,21 @@ function calculate() {
         items.push({ label: '運動會獎金', amount: sportsAmount, cls: 'sports' });
       }
 
-      yearTotal += income;
-      months.push({ month, income, items });
+      allMonths.push({ year, month, absMonth, income, items });
     }
+  }
 
-    // Use December salary of this year as representative for headers/table
-    const yearEndSalary = getSalaryAt((year - 1) * 12 + 12);
+  // Group months into 5 periods: calendar years, or 12-month spans from the start month
+  const results = [];
+  let cumulativeTotal = 0;
+  for (let p = 1; p <= 5; p++) {
+    const from = periodMode === 'anniversary' ? startMonth + (p - 1) * 12 : (p - 1) * 12 + 1;
+    const to   = from + 11;
+    const months = allMonths.filter(m => m.absMonth >= from && m.absMonth <= to);
+    const yearTotal = months.reduce((sum, m) => sum + m.income, 0);
     cumulativeTotal += yearTotal;
-    results.push({ year, salary: yearEndSalary, yearTotal, cumulativeTotal, months });
+    // Salary at the last month of the period is used as representative for headers/table
+    results.push({ year: p, salary: getSalaryAt(to), yearTotal, cumulativeTotal, months, from, to });
   }
 
   lastResults = results;
@@ -434,7 +468,7 @@ function renderResults(results, baseSalary, startMonth, quarterlyMonths) {
   // 10-year summary table
   let tableRows = results.map(r => `
     <tr>
-      <td>第 ${r.year} 年</td>
+      <td>第 ${r.year} 年${periodRangeLabel(r) ? `<br><span style="color:var(--muted);font-weight:400;font-size:.75rem">${periodRangeLabel(r)}</span>` : ''}</td>
       <td>${fmt(r.salary)}</td>
       <td>${fmt(r.yearTotal)}</td>
       <td class="cumulative">${fmt(r.cumulativeTotal)}</td>
@@ -460,7 +494,7 @@ function renderResults(results, baseSalary, startMonth, quarterlyMonths) {
       }).join('');
       return `
         <tr>
-          <td class="month-name">${MONTH_NAMES[m.month]}</td>
+          <td class="month-name">${monthLabel(r, m)}</td>
           <td><div class="items-list">${chips}</div></td>
           <td class="month-total">${fmt(m.income)}</td>
         </tr>
@@ -468,10 +502,10 @@ function renderResults(results, baseSalary, startMonth, quarterlyMonths) {
     }).join('');
 
     return `
-      ${r.year === 3 ? `<div class="year-note">※ 第二年 7 月年度分紅 ＝ 當年 2 月 ＋ 前一年 5、8、11 月季分紅。若起算月份晚於第一年的 5、8、11 月，這幾筆季分紅不會計入，7 月年度分紅&第二年年薪會偏低，非新人前一年有領到請自行加入計算。</div>` : ''}
+      ${r.year === 3 && periodMode === 'calendar' ? `<div class="year-note">※ 第二年 7 月年度分紅 ＝ 當年 2 月 ＋ 前一年 5、8、11 月季分紅。若起算月份晚於第一年的 5、8、11 月，這幾筆季分紅不會計入，7 月年度分紅&第二年年薪會偏低，非新人前一年有領到請自行加入計算。</div>` : ''}
       <div class="year-block">
         <div class="year-header" onclick="toggleYear(this)">
-          <span class="year-label">第 ${r.year} 年</span>
+          <span class="year-label">第 ${r.year} 年${periodRangeLabel(r) ? `<span style="color:var(--muted);font-weight:400;font-size:.8rem">（${periodRangeLabel(r)}）</span>` : ''}</span>
           <span class="year-salary">月薪 ${fmt(r.salary)}</span>
           <span class="year-total">${fmt(r.yearTotal)}</span>
           <span class="chevron">▶</span>
@@ -524,7 +558,7 @@ function downloadDetails() {
         }
       }
       rows.push([
-        `第${r.year}年`, MONTH_NAMES[m.month],
+        `第${r.year}年`, monthLabel(r, m),
         ...cols.map(c => Math.round(sums[c[0]])),
         Math.round(m.income), Math.round(running), notes.join('; ')
       ]);
