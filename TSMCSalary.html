@@ -101,6 +101,12 @@ h1{text-align:center;padding:2rem 1rem 1rem;font-size:1.8rem;background:linear-g
 .ten-year .cumulative{color:var(--green);font-weight:700;}
 
 #results{display:none;}
+.countdown-card{max-width:1300px;margin:0 auto 3rem;background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--yellow);border-radius:12px;padding:1.2rem 1.25rem;text-align:center;}
+.countdown-card .label{font-size:.78rem;color:var(--muted);margin-bottom:.4rem;}
+.countdown-card .days{font-size:2.4rem;font-weight:800;color:var(--yellow);line-height:1.1;}
+.countdown-card .days small{font-size:1rem;font-weight:600;margin-left:.25rem;}
+.countdown-card .date{font-size:.85rem;color:var(--text);margin-top:.4rem;}
+.countdown-card .note{font-size:.72rem;color:var(--muted);margin-top:.3rem;}
 </style>
 </head>
 <body>
@@ -206,6 +212,8 @@ h1{text-align:center;padding:2rem 1rem 1rem;font-size:1.8rem;background:linear-g
   <div class="ten-year" id="tenYearTable"></div>
   <div class="years" id="yearsContainer"></div>
 </div>
+
+<div class="countdown-card" id="countdownCard"></div>
 
 <script>
 const MONTH_NAMES = ['','1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
@@ -645,6 +653,27 @@ function markPresets() {
   });
 }
 
+// Countdown to next quarterly bonus: paid at the end of Feb / May / Aug / Nov
+function renderCountdown() {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let next = null;
+  for (let y = today.getFullYear(); !next; y++) {
+    for (const m of [2, 5, 8, 11]) {
+      const d = new Date(y, m, 0); // last day of month m
+      if (d >= today) { next = d; break; }
+    }
+  }
+  const days = Math.round((next - today) / 86400000);
+  const dateStr = `${next.getFullYear()}/${next.getMonth() + 1}/${next.getDate()}`;
+  document.getElementById('countdownCard').innerHTML = `
+    <div class="label">⏳ 距離下次季分紅</div>
+    <div class="days">${days === 0 ? '就是今天！' : `${days}<small>天</small>`}</div>
+    <div class="date">${dateStr}（${next.getMonth() + 1}月底）</div>
+    <div class="note">季分紅於每年 2、5、8、11 月底發放</div>
+  `;
+}
+
 // Auto-calculate on load
 window.addEventListener('load', () => {
   const curMonth = new Date().getMonth() + 1;
@@ -652,6 +681,7 @@ window.addEventListener('load', () => {
   document.getElementById('startMonth').value = curMonth;
   markPresets();
   calculate();
+  renderCountdown();
 });
 </script>
 </body>
