@@ -477,6 +477,7 @@ function renderResults(results, baseSalary, startMonth, quarterlyMonths) {
     <div>
       <div class="label">⚡ 快速估算年薪</div>
       <div class="value">${fmt(quickMonths * baseSalary)}</div>
+      <div class="formula">換算時薪：<strong style="color:var(--yellow)">${fmt(quickMonths * baseSalary / 1960)}</strong> <span style="color:var(--muted);font-size:.75rem">（年薪 ÷ 1960）</span></div>
     </div>
     <div class="formula">(${quarterlyMonths} × 8 + 14) ＝ ${parseFloat(quickMonths.toFixed(2))} 個月 × 月薪 ${fmt(baseSalary)}</div>
     <div class="note">
