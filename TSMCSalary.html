@@ -134,6 +134,14 @@ h1{text-align:center;padding:2rem 1rem 1rem;font-size:1.8rem;background:linear-g
     <span class="hint">年度：每年 1～12 月為一年<br>起算月：從起算月份到隔年同月前為一年</span>
   </div>
   <div class="field">
+    <label>年分紅</label>
+    <div class="preset-row">
+      <button type="button" class="preset-btn bonus-mode-btn active" data-mode="separate" onclick="setBonusMode(this)">年分紅分開</button>
+      <button type="button" class="preset-btn bonus-mode-btn" data-mode="merged" onclick="setBonusMode(this)">年分紅合併</button>
+    </div>
+    <span class="hint">分開：季分紅 + 7 月年度分紅<br>合併：季分紅 × 2，不另計年分紅。因為現在離職隔年也拿得到分紅，可合併計算</span>
+  </div>
+  <div class="field">
     <label>月薪（元）</label>
     <input type="number" id="baseSalary" value="65000" step="100" oninput="markPresets()">
     <div class="preset-row">
@@ -234,6 +242,15 @@ let periodMode = 'calendar';
 function setPeriodMode(btn) {
   periodMode = btn.dataset.mode;
   document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b === btn));
+  calculate();
+}
+
+// 'separate' = 季分紅 + 7 月年度分紅；'merged' = 季分紅 × 2，無年度分紅
+let bonusMode = 'separate';
+
+function setBonusMode(btn) {
+  bonusMode = btn.dataset.mode;
+  document.querySelectorAll('.bonus-mode-btn').forEach(b => b.classList.toggle('active', b === btn));
   calculate();
 }
 
@@ -367,7 +384,8 @@ function calculate() {
       if (QUARTERS[month]) {
         const q = qPaid[`${year}-${month}`] || { amount: 0, effMonths: 0 };
         if (q.amount > 0) {
-          income += q.amount;
+          const qMult = bonusMode === 'merged' ? 2 : 1;
+          income += q.amount * qMult;
           const info = QUARTERS[month];
           const covYear = year + info.yearOffset;
           let eligible = 0;
@@ -377,12 +395,15 @@ function calculate() {
           const label = eligible < 3
             ? `季分紅 ${QUARTERS[month].label} (${eligible}/3)`
             : `季分紅 ${QUARTERS[month].label}`;
-          items.push({ label, amount: q.amount, effMonths: q.effMonths, cls: 'quarterly' });
+          items.push({
+            label: qMult === 2 ? `${label} ×2(含年分紅)` : label,
+            amount: q.amount * qMult, effMonths: q.effMonths * qMult, cls: 'quarterly'
+          });
         }
       }
 
       // 4. July bonus: current year Feb + previous year May+Aug+Nov
-      if (month === 7 && year >= 2) {
+      if (month === 7 && year >= 2 && bonusMode === 'separate') {
         const curFeb  = (qPaid[`${year}-2`]    || { amount: 0 }).amount;
         const prevMay = (qPaid[`${year-1}-5`]  || { amount: 0 }).amount;
         const prevAug = (qPaid[`${year-1}-8`]  || { amount: 0 }).amount;
@@ -526,7 +547,7 @@ function renderResults(results, baseSalary, startMonth, quarterlyMonths) {
     }).join('');
 
     return `
-      ${r.year === (periodMode === 'calendar' ? 3 : 2) ? `<div class="year-note">※ 第二年 7 月年度分紅 ＝ 當年 2 月 ＋ 前一年 5、8、11 月季分紅。若起算月份晚於第一年的 5、8、11 月，這幾筆季分紅不會計入，7 月年度分紅&第二年年薪會偏低，非新人前一年有領到請自行加入計算。</div>` : ''}
+      ${bonusMode === 'separate' && r.year === (periodMode === 'calendar' ? 3 : 2) ? `<div class="year-note">※ 第二年 7 月年度分紅 ＝ 當年 2 月 ＋ 前一年 5、8、11 月季分紅。若起算月份晚於第一年的 5、8、11 月，這幾筆季分紅不會計入，7 月年度分紅&第二年年薪會偏低，非新人前一年有領到請自行加入計算。</div>` : ''}
       <div class="year-block">
         <div class="year-header" onclick="toggleYear(this)">
           <span class="year-label">第 ${r.year} 年${periodRangeLabel(r) ? `<span style="color:var(--muted);font-weight:400;font-size:.8rem">（${periodRangeLabel(r)}）</span>` : ''}</span>
