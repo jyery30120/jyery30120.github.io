@@ -76,7 +76,8 @@ h1{text-align:center;padding:2rem 1rem 1rem;font-size:1.8rem;background:linear-g
 .item-chip.sports{border-left:3px solid var(--red);}
 .item-chip.signing{border-left:3px solid #f472b6;}
 .year-note{margin:0 0 1rem;padding:.55rem .8rem;background:var(--surface2);border-left:3px solid var(--accent2);border-radius:6px;font-size:.78rem;color:var(--muted);line-height:1.6;}
-.year-footer{background:var(--surface2);padding:.6rem 1.2rem;display:flex;justify-content:flex-end;gap:2rem;font-size:.82rem;}
+.year-footer{background:var(--surface2);padding:.6rem 1.2rem;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4rem 2rem;font-size:.82rem;}
+.year-footer > span{white-space:nowrap;}
 .year-footer span{color:var(--muted);}
 .year-footer strong{color:var(--text);}
 
@@ -478,9 +479,13 @@ function renderResults(results, baseSalary, startMonth, quarterlyMonths) {
       <div class="value">${fmt(quickMonths * baseSalary)}</div>
     </div>
     <div class="formula">(${quarterlyMonths} × 8 + 14) ＝ ${parseFloat(quickMonths.toFixed(2))} 個月 × 月薪 ${fmt(baseSalary)}</div>
+    <div class="formula">換算時薪：<strong style="color:var(--yellow)">${fmt(quickMonths * baseSalary / 1960)}</strong> <span style="color:var(--muted);font-size:.75rem">（年薪 ÷ 1960）</span></div>
     <div class="note">
-      說明：此為網路常見算法。分紅月數 × 8 ＝ 4 次季分紅 ＋ 7 月年度分紅（約等於 4 季分紅總和）；14 ＝ 12 個月月薪 ＋ 年終 2 個月。<br>
-      以目前月薪計算一整年，不含購股補貼、運動會獎金、調薪與分紅成長，也不考慮試用期，僅供快速參考。
+      說明：此為網路常見算法，僅供快速參考。<br>
+      ・分紅月數 × 8：4 次季分紅，加上約等於 4 季總和的 7 月年度分紅<br>
+      ・14：12 個月月薪 ＋ 2 個月年終<br>
+      ・1960：每年工時 2,080 小時（52 週 × 40 小時）扣除國定假日約 15 天（120 小時），約為 1,960 小時<br>
+      以目前月薪估算一整年，未計入購股補貼、運動會獎金、調薪、分紅成長與試用期。
     </div>
   `;
 
@@ -566,6 +571,7 @@ function renderResults(results, baseSalary, startMonth, quarterlyMonths) {
           </table>
           <div class="year-footer">
             <span>年度合計：<strong style="color:var(--accent)">${fmt(r.yearTotal)}</strong></span>
+            <span>換算時薪：<strong style="color:var(--yellow)">${fmt(r.yearTotal / (1960 * r.months.length / 12))}</strong> <small>${r.months.length < 12 ? `（年薪 ÷ (1960 × ${r.months.length}/12)）` : '（年薪 ÷ 1960）'}</small></span>
             <span>累計：<strong style="color:var(--green)">${fmt(r.cumulativeTotal)}</strong></span>
           </div>
         </div>
