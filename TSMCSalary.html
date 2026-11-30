@@ -76,7 +76,8 @@ h1{text-align:center;padding:2rem 1rem 1rem;font-size:1.8rem;background:linear-g
 .item-chip.sports{border-left:3px solid var(--red);}
 .item-chip.signing{border-left:3px solid #f472b6;}
 .year-note{margin:0 0 1rem;padding:.55rem .8rem;background:var(--surface2);border-left:3px solid var(--accent2);border-radius:6px;font-size:.78rem;color:var(--muted);line-height:1.6;}
-.year-footer{background:var(--surface2);padding:.6rem 1.2rem;display:flex;justify-content:flex-end;gap:2rem;font-size:.82rem;}
+.year-footer{background:var(--surface2);padding:.6rem 1.2rem;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4rem 2rem;font-size:.82rem;}
+.year-footer > span{white-space:nowrap;}
 .year-footer span{color:var(--muted);}
 .year-footer strong{color:var(--text);}
 
@@ -566,6 +567,7 @@ function renderResults(results, baseSalary, startMonth, quarterlyMonths) {
           </table>
           <div class="year-footer">
             <span>年度合計：<strong style="color:var(--accent)">${fmt(r.yearTotal)}</strong></span>
+            <span>換算時薪：<strong style="color:var(--yellow)">${fmt(r.yearTotal / 1960)}</strong> <small>（年薪 ÷ 1960）</small></span>
             <span>累計：<strong style="color:var(--green)">${fmt(r.cumulativeTotal)}</strong></span>
           </div>
         </div>
