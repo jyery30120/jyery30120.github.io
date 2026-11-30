@@ -477,9 +477,9 @@ function renderResults(results, baseSalary, startMonth, quarterlyMonths) {
     <div>
       <div class="label">⚡ 快速估算年薪</div>
       <div class="value">${fmt(quickMonths * baseSalary)}</div>
-      <div class="formula">換算時薪：<strong style="color:var(--yellow)">${fmt(quickMonths * baseSalary / 1960)}</strong> <span style="color:var(--muted);font-size:.75rem">（年薪 ÷ 1960）</span></div>
     </div>
     <div class="formula">(${quarterlyMonths} × 8 + 14) ＝ ${parseFloat(quickMonths.toFixed(2))} 個月 × 月薪 ${fmt(baseSalary)}</div>
+    <div class="formula">換算時薪：<strong style="color:var(--yellow)">${fmt(quickMonths * baseSalary / 1960)}</strong> <span style="color:var(--muted);font-size:.75rem">（年薪 ÷ 1960）</span></div>
     <div class="note">
       說明：此為網路常見算法。分紅月數 × 8 ＝ 4 次季分紅 ＋ 7 月年度分紅（約等於 4 季分紅總和）；14 ＝ 12 個月月薪 ＋ 年終 2 個月。<br>
       以目前月薪計算一整年，不含購股補貼、運動會獎金、調薪與分紅成長，也不考慮試用期，僅供快速參考。
