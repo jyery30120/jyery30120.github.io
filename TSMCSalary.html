@@ -567,7 +567,7 @@ function renderResults(results, baseSalary, startMonth, quarterlyMonths) {
           </table>
           <div class="year-footer">
             <span>年度合計：<strong style="color:var(--accent)">${fmt(r.yearTotal)}</strong></span>
-            <span>換算時薪：<strong style="color:var(--yellow)">${fmt(r.yearTotal / 1960)}</strong> <small>（年薪 ÷ 1960）</small></span>
+            <span>換算時薪：<strong style="color:var(--yellow)">${fmt(r.yearTotal / (1960 * r.months.length / 12))}</strong> <small>${r.months.length < 12 ? `（年薪 ÷ (1960 × ${r.months.length}/12)）` : '（年薪 ÷ 1960）'}</small></span>
             <span>累計：<strong style="color:var(--green)">${fmt(r.cumulativeTotal)}</strong></span>
           </div>
         </div>
